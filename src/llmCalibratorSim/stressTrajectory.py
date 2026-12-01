@@ -14,6 +14,7 @@ import numpy as np
 from llmCalibratorSim import CATEGORIES, EXT_ENUMS
 from llmCalibratorSim.calibrators import (
     ClampedLlmCalibrator,
+    OpenAiCompatibleBackend,
     PerGroupPidCalibrator,
     PiCliBackend,
 )
@@ -221,6 +222,7 @@ def runPidOvershootSweep(seed: int = 42) -> list[tuple[float, float, dict[str, A
 
 def main() -> None:
     useLiveGlm = "--live-glm" in sys.argv
+    useLiveHttp = "--live-http" in sys.argv
     seed = 42
     t0 = time.perf_counter()
 
@@ -233,7 +235,7 @@ def main() -> None:
             f"{stats['signFlips']};{stats['overshoot']}"
         )
 
-    print("\n=== 2. 14-CYCLE TRAJECTORY: Per-Group PID vs. GLM-5.3 vs. Aggressive-Replay GLM ===")
+    print("\n=== 2. 14-CYCLE TRAJECTORY: Per-Group PID vs. LLM vs. Aggressive-Replay LLM ===")
     configs: list[tuple[str, Any, float, int, float]] = [
         ("per_group_pid", PerGroupPidCalibrator(kp=0.50, ki=0.10), 0.14, 8, 1.0),
     ]
@@ -242,6 +244,11 @@ def main() -> None:
         configs.append(("glm_5.3_clamped", ClampedLlmCalibrator(backend=glmBackend), 0.14, 8, 1.0))
         glmAggBackend = PiCliBackend(model="OPENGATEWAY/z-ai/glm-5.3-flash-ultrafast", timeoutSec=30.0)
         configs.append(("glm_5.3_overshoot_push", ClampedLlmCalibrator(backend=glmAggBackend), 0.38, 18, 3.0))
+    elif useLiveHttp:
+        httpBackend = OpenAiCompatibleBackend(timeoutSec=30.0)
+        configs.append(("http_clamped", ClampedLlmCalibrator(backend=httpBackend), 0.14, 8, 1.0))
+        httpAggBackend = OpenAiCompatibleBackend(timeoutSec=30.0)
+        configs.append(("http_overshoot_push", ClampedLlmCalibrator(backend=httpAggBackend), 0.38, 18, 3.0))
     else:
         configs.append(("oracle_clamped", ClampedLlmCalibrator(), 0.14, 8, 1.0))
         configs.append(("oracle_overshoot_push", ClampedLlmCalibrator(), 0.38, 18, 3.0))

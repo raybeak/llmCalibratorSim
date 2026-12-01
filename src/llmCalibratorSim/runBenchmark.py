@@ -12,6 +12,7 @@ from llmCalibratorSim import CATEGORIES, EXT_ENUMS
 from llmCalibratorSim.calibrators import (
     ClampedLlmCalibrator,
     GlobalPidCalibrator,
+    OpenAiCompatibleBackend,
     PerGroupPidCalibrator,
     PiCliBackend,
 )
@@ -28,6 +29,8 @@ def _buildCalibrator(name: str, liveModel: str | None = None) -> Any:
     if name == "per_group_pid":
         return PerGroupPidCalibrator()
     if name == "clamped_llm":
+        if liveModel == "__http__":
+            return ClampedLlmCalibrator(backend=OpenAiCompatibleBackend())
         if liveModel:
             return ClampedLlmCalibrator(backend=PiCliBackend(model=liveModel))
         return ClampedLlmCalibrator()
@@ -136,7 +139,7 @@ def _runSingleEpisode(
                 model.replayUpdate(focused, lr=0.14, epochs=8)
 
     parseRate = 1.0
-    if isinstance(getattr(calibrator, "backend", None), PiCliBackend) and calibrator.backend.totalCalls > 0:
+    if isinstance(getattr(calibrator, "backend", None), (PiCliBackend, OpenAiCompatibleBackend)) and calibrator.backend.totalCalls > 0:
         parseRate = calibrator.backend.parseSuccesses / calibrator.backend.totalCalls
 
     return {
@@ -199,6 +202,10 @@ def main() -> None:
     if "--live-pi" in sys.argv:
         idx = sys.argv.index("--live-pi")
         liveModel = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else "OPENGATEWAY/deepseek/deepseek-v4.1-flash-eco"
+        seeds = (42,)
+        nCycles = 6
+    elif "--live-http" in sys.argv:
+        liveModel = "__http__"
         seeds = (42,)
         nCycles = 6
 

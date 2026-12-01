@@ -1,9 +1,15 @@
-"""Unit tests for Calibrator clamping/fuzzing and 5-seed benchmark MOEs (Unit 3)."""
+"""Unit tests for Calibrator clamping/fuzzing, HTTP backend resilience, and 5-seed benchmark MOEs (Unit 3)."""
 
 import time
 import unittest
+import urllib.error
+from unittest.mock import patch
 
-from llmCalibratorSim.calibrators import clampAndValidateOutput
+from llmCalibratorSim.calibrators import (
+    ClampedLlmCalibrator,
+    OpenAiCompatibleBackend,
+    clampAndValidateOutput,
+)
 from llmCalibratorSim.runBenchmark import runFullBenchmark
 
 
@@ -54,6 +60,28 @@ class TestCalibratorAndBenchmark(unittest.TestCase):
             0.10,
             f"MOE 4 failed: llm={cLlm:.3f}, per_group_pid={cPid:.3f}",
         )
+
+    def testOpenAiCompatibleBackendFallsBackSafelyOnNetworkError(self) -> None:
+        backend = OpenAiCompatibleBackend(timeoutSec=1.0)
+        calibrator = ClampedLlmCalibrator(backend=backend)
+        sampleRecord = [
+            {
+                "decision_id": 1,
+                "ext_enum": "doc_md",
+                "pred_cat": "cat_0",
+                "actual_cat": "cat_0",
+                "outcome": "TP",
+                "raw_goodness_G": 2.1,
+                "confidence_p": 0.9,
+                "timestamp_s": 1764140000,
+            }
+        ]
+        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            cmd = calibrator.calibrate(sampleRecord)
+        self.assertEqual(cmd.recommendedAction, "noop")
+        self.assertFalse(calibrator.lastParseOk)
+        self.assertEqual(backend.totalCalls, 1)
+        self.assertEqual(backend.parseSuccesses, 0)
 
 
 if __name__ == "__main__":

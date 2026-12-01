@@ -6,8 +6,13 @@ build-backend = "setuptools.build_meta"
 name = "llmCalibratorSim"
 version = "0.1.0"
 description = "Sovereignty-preserving Clamped LLM Calibrator vs. PID/EMA benchmark on a local Forward-Forward classifier"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["numpy>=2.0"]
+
+[project.scripts]
+llm-calibrator-benchmark = "llmCalibratorSim.runBenchmark:main"
+llm-calibrator-trajectory = "llmCalibratorSim.stressTrajectory:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

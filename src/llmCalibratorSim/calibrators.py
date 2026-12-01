@@ -353,22 +353,19 @@ class PiCliBackend(CalibratorBackend):
 
 
 class OpenAiCompatibleBackend(CalibratorBackend):
-    """Stdlib HTTP backend for Unit 4 (Ollama or envrun-injected OpenAI-compatible API)."""
+    """Stdlib HTTP backend for Unit 4 (Ollama or OpenAI-compatible API via env vars)."""
 
     def __init__(self, timeoutSec: float = 20.0) -> None:
         self.baseUrl = os.environ.get("LLM_API_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
         self.apiKey = os.environ.get("LLM_API_KEY", "")
         self.model = os.environ.get("LLM_MODEL", "qwen2.5:7b")
         self.timeoutSec = timeoutSec
+        self.totalCalls: int = 0
+        self.parseSuccesses: int = 0
 
     def propose(self, sanitizedRecords: list[dict[str, Any]]) -> str:
-        prompt = (
-            "You are a Forward-Forward classifier meta-calibrator. "
-            "Analyze the sanitized telemetry array and output ONLY a JSON object with keys: "
-            "global_delta, group_overrides, recommended_action (adjust_params|trigger_replay|noop), "
-            "target_groups, diagnosis.\nTelemetry:\n"
-            + json.dumps(sanitizedRecords[-64:])
-        )
+        self.totalCalls += 1
+        prompt = _buildCalibratorPrompt(sanitizedRecords)
         body = json.dumps(
             {
                 "model": self.model,
@@ -385,9 +382,12 @@ class OpenAiCompatibleBackend(CalibratorBackend):
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=self.timeoutSec) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        return str(payload["choices"][0]["message"]["content"])
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeoutSec) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            return str(payload["choices"][0]["message"]["content"]).strip()
+        except Exception:
+            return ""
 
 
 class ClampedLlmCalibrator:
@@ -402,6 +402,6 @@ class ClampedLlmCalibrator:
         rawProposal = self.backend.propose(sanitized)
         cmd = clampAndValidateOutput(rawProposal)
         self.lastParseOk = not cmd.diagnosis.startswith("parse_fallback:")
-        if isinstance(self.backend, PiCliBackend) and self.lastParseOk:
+        if isinstance(self.backend, (PiCliBackend, OpenAiCompatibleBackend)) and self.lastParseOk:
             self.backend.parseSuccesses += 1
         return cmd
