@@ -95,24 +95,49 @@ flowchart LR
 
 ---
 
-## 5. 실행 방법 및 MDMP 문서 (`doc/`)
+## 5. 설치 및 실행 방법 (GitHub 클론 즉시 실행)
 
+### 5.1 환경 설정 (`Python >= 3.12`, 무거운 의존성 없음)
 ```bash
-# 전체 오프라인 단위 테스트 실행 (12/12)
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+git clone https://github.com/raybeak/llmCalibratorSim.git
+cd llmCalibratorSim
 
-# 5-Seed 오프라인 벤치마크 실행 (<5s)
-PYTHONPATH=src python3 -m llmCalibratorSim.runBenchmark
+# 방법 A: 표준 venv + editable 설치 (PEP 668 Linux/macOS 환경 권장)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
 
-# 14-사이클 Train/Held-Out Test 궤적 및 Overshoot 스트레스 테스트
-PYTHONPATH=src python3 -m llmCalibratorSim.stressTrajectory
-
-# pi-shell + envrun 기반 실 LLM Unit 4 및 14-사이클 궤적 실행 (평문 시크릿 디스크 미저장)
-source ~/.config/myos/env-helpers.sh
-envrun timeout -k 5 150 env PYTHONPATH=src python3 -m llmCalibratorSim.runBenchmark --live-pi OPENGATEWAY/z-ai/glm-5.3-flash-ultrafast < /dev/null
-envrun timeout -k 5 120 env PYTHONPATH=src python3 -m llmCalibratorSim.stressTrajectory --live-glm < /dev/null
+# 방법 B: uv 사용 시
+uv venv && source .venv/bin/activate && uv pip install -e .
 ```
 
+### 5.2 오프라인 검증 및 벤치마크 (API 키 불필요)
+```bash
+# 전체 오프라인 단위 테스트 실행 (13/13)
+python -m unittest discover -s tests -v
+
+# 5-Seed 오프라인 벤치마크 실행 (<5s)
+llm-calibrator-benchmark
+
+# 14-사이클 Train/Held-Out Test 궤적 및 Overshoot 스트레스 테스트
+llm-calibrator-trajectory
+```
+
+### 5.3 실 LLM 연동 실행 (로컬 Ollama 또는 OpenAI 호환 API)
+```bash
+# 1. 환경변수 설정 (.env.example 참고; 평문 시크릿 파일 커밋 금지)
+export LLM_API_BASE_URL="http://127.0.0.1:11434/v1"   # Ollama 기본값
+export LLM_API_KEY=""                                  # 외부 API 사용 시에만 입력
+export LLM_MODEL="qwen2.5:7b"
+
+# 2. 범용 HTTP 백엔드로 Unit 4 벤치마크 및 14-사이클 궤적 실행
+llm-calibrator-benchmark --live-http
+llm-calibrator-trajectory --live-http
+```
+
+*(참고: `pi` CLI 사용 환경에서는 기존 `--live-pi OPENGATEWAY/z-ai/glm-5.3-flash-ultrafast` 및 `--live-glm` 옵션도 그대로 지원됩니다.)*
+
+### MDMP 문서 인덱스 (`doc/`)
 - [01_receiptOfMission.md](./doc/01_receiptOfMission.md) — Step 1: 핵심 연구 질문 및 범위
 - [02_missionAnalysis.md](./doc/02_missionAnalysis.md) — Step 2: Facts vs. Assumptions, FF/Jev 수식, 3대 시나리오, MOE/MOP
 - [03_coaDevelopment.md](./doc/03_coaDevelopment.md) — Step 3: COA 1 / COA 2 / COA 3
@@ -121,3 +146,4 @@ envrun timeout -k 5 120 env PYTHONPATH=src python3 -m llmCalibratorSim.stressTra
 - [06_coaApproval.md](./doc/06_coaApproval.md) — Step 6: COA 3 채택 결정 및 통제 조건
 - [07_ordersProduction.md](./doc/07_ordersProduction.md) — Step 7: OPORD Units 0–4 및 스키마 계약
 - [08_redTeamEval.md](./doc/08_redTeamEval.md) — Red-Team 감사 보고서 (`4.83 / 5.00`)
+- [09_atomicReadinessMdmp.md](./doc/09_atomicReadinessMdmp.md) — Atomic & Clone-Ready MDMP 사이클 (`GO`)

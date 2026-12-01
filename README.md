@@ -95,23 +95,47 @@ flowchart LR
 
 ---
 
-## 5. Quick Usage & MDMP Docs
+## 5. Setup & Quick Usage (Ready-to-Go from GitHub)
 
+### 5.1 Installation (`Python >= 3.12`, zero heavy dependencies)
 ```bash
-# Run full offline unit test suite (12/12)
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+git clone https://github.com/raybeak/llmCalibratorSim.git
+cd llmCalibratorSim
+
+# Option A: Standard venv + editable install (works on PEP 668 Linux/macOS)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+
+# Option B: uv (if installed)
+uv venv && source .venv/bin/activate && uv pip install -e .
+```
+
+### 5.2 Offline Verification & Benchmarks (No API Key Required)
+```bash
+# Run full offline unit test suite (13/13)
+python -m unittest discover -s tests -v
 
 # Run 5-seed offline benchmark (<5s)
-PYTHONPATH=src python3 -m llmCalibratorSim.runBenchmark
+llm-calibrator-benchmark
 
 # Run 14-cycle Train/Held-Out Test trajectory & overshoot stress test
-PYTHONPATH=src python3 -m llmCalibratorSim.stressTrajectory
-
-# Run live Unit 4 benchmark & 14-cycle trajectory via pi-shell + envrun (zero-disk secret injection)
-source ~/.config/myos/env-helpers.sh
-envrun timeout -k 5 150 env PYTHONPATH=src python3 -m llmCalibratorSim.runBenchmark --live-pi OPENGATEWAY/z-ai/glm-5.3-flash-ultrafast < /dev/null
-envrun timeout -k 5 120 env PYTHONPATH=src python3 -m llmCalibratorSim.stressTrajectory --live-glm < /dev/null
+llm-calibrator-trajectory
 ```
+
+### 5.3 Live LLM Runs (Local Ollama or Any OpenAI-Compatible API)
+```bash
+# 1. Export endpoint variables in your shell (see .env.example for parameter reference; never commit plaintext .env)
+export LLM_API_BASE_URL="http://127.0.0.1:11434/v1"   # Ollama default
+export LLM_API_KEY=""                                  # Set if using remote API
+export LLM_MODEL="qwen2.5:7b"
+
+# 2. Run Unit 4 live benchmark & 14-cycle trajectory via HTTP backend
+llm-calibrator-benchmark --live-http
+llm-calibrator-trajectory --live-http
+```
+
+*(Optional for `pi` CLI users: `--live-pi OPENGATEWAY/z-ai/glm-5.3-flash-ultrafast` and `--live-glm` remain supported.)*
 
 ### MDMP Documentation (`doc/`)
 - [01_receiptOfMission.md](./doc/01_receiptOfMission.md) — Step 1: Core Research Question & Scope
@@ -122,3 +146,4 @@ envrun timeout -k 5 120 env PYTHONPATH=src python3 -m llmCalibratorSim.stressTra
 - [06_coaApproval.md](./doc/06_coaApproval.md) — Step 6: COA 3 Approval & Controls
 - [07_ordersProduction.md](./doc/07_ordersProduction.md) — Step 7: OPORD Units 0–4 & Interface Contracts
 - [08_redTeamEval.md](./doc/08_redTeamEval.md) — Red-Team Audit Report (`4.83 / 5.00`)
+- [09_atomicReadinessMdmp.md](./doc/09_atomicReadinessMdmp.md) — Atomic & Clone-Ready MDMP Cycle (`GO`)
